@@ -141,6 +141,22 @@
     .study-nav{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:12px;}
     .study-nav-btn{background:none;border:none;font-size:22px;color:var(--p1);cursor:pointer;padding:4px 12px;-webkit-tap-highlight-color:transparent;transition:opacity .2s;}
     .study-nav-btn:disabled{opacity:.2;cursor:not-allowed;}
+    .study-undo{display:block;margin:14px auto 0;padding:10px 20px;background:var(--card-bg);border:2px solid var(--p1);border-radius:24px;color:var(--p1);font-size:14px;font-weight:bold;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s;}
+    .study-undo:disabled{opacity:.3;cursor:not-allowed;}
+    .study-exit{background:none;border:none;color:var(--sub);font-size:14px;font-weight:bold;cursor:pointer;padding:6px 4px;-webkit-tap-highlight-color:transparent;}
+    .word-edit-btn{background:none;border:none;color:var(--sub);font-size:15px;cursor:pointer;padding:2px 4px;-webkit-tap-highlight-color:transparent;}
+    .add-word-btn{width:100%;padding:13px;margin:10px 0;background:none;border:2px dashed var(--p1);border-radius:14px;color:var(--p1);font-size:15px;font-weight:bold;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    .add-word-btn:active{background:var(--ul-hover);}
+    .hide-btn{margin-top:20px;width:100%;padding:13px;background:none;border:2px solid var(--border);border-radius:14px;color:var(--sub);font-size:15px;font-weight:bold;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    .hide-btn + .del-btn{margin-top:10px;}
+    .hidden-toggle{width:100%;margin-top:14px;padding:10px;background:none;border:none;color:var(--sub);font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+    .deck-card.is-hidden{opacity:.55;border-left-color:var(--border);}
+    .wp-form{display:flex;flex-direction:column;gap:10px;}
+    .wp-form textarea{resize:vertical;min-height:52px;}
+    .wp-btns{display:flex;gap:10px;margin-top:6px;}
+    .wp-btns button{flex:1;margin-top:0;}
+    .wp-del{background:none;border:none;color:#ef4444;font-size:13px;font-weight:bold;cursor:pointer;margin-top:6px;padding:6px;}
+    .wp-msg{font-size:12px;color:var(--sub);text-align:center;min-height:16px;}
     .round-badge{background:var(--badge-bg);color:var(--badge-fg);border-radius:20px;padding:4px 16px;font-size:13px;font-weight:bold;}
     .stbtn-resume{background:linear-gradient(135deg,var(--s1),var(--s2));color:white;}
     .prog-wrap{width:100%;margin-bottom:18px;}
@@ -524,6 +540,7 @@
     <input type="text" class="f-input" id="deck-name" placeholder="デッキ名を入力してください">
   </div>
   <button class="save-btn" id="save-btn" disabled onclick="saveDeck()">保存して開始</button>
+  <button class="add-word-btn" style="margin-top:12px" onclick="createEmptyDeck()">✏️ Excelなしで空のデッキを作る</button>
   <div class="hint-box"><strong>Excelファイルの形式</strong>A列：表面（A1, A2…）　B列：裏面（B1, B2…）</div>
 </div>
 
@@ -540,9 +557,9 @@
 <!-- ④ Study -->
 <div id="study-screen" class="screen">
   <div class="study-nav">
-    <button class="study-nav-btn" id="study-back-btn" onclick="goStudyBack()" disabled>←</button>
+    <button class="study-exit" onclick="exitStudy()">✕ 終了</button>
     <div class="round-badge" id="round-badge">第1ラウンド</div>
-    <button class="study-nav-btn" onclick="exitStudy()">✕</button>
+    <span class="study-exit" style="visibility:hidden">✕ 終了</span>
   </div>
   <div class="prog-wrap">
     <div class="prog-info"><span id="prog-text">1 / 10</span><span id="prog-pct">0%</span></div>
@@ -560,6 +577,7 @@
     <button class="btn-no"  onclick="judge(false)">✗ 未暗記<span class="btn-sub">もう一度やる</span></button>
     <button class="btn-yes" onclick="judge(true)">✓ 暗記済み<span class="btn-sub">次へ進む</span></button>
   </div>
+  <button class="study-undo" id="study-back-btn" onclick="goStudyBack()" disabled>↶ 1つ前のカードにもどる</button>
 </div>
 
 <!-- ⑤ Result -->
@@ -807,6 +825,22 @@
   <div class="timer-fs-phase" id="timer-fs-phase"></div>
   <div class="timer-fs-digits" id="timer-fs-digits">00:00:00</div>
   <div class="timer-fs-subject" id="timer-fs-subject"></div>
+</div>
+
+<!-- Word add/edit panel -->
+<div class="overlay" id="wp-ov" onclick="closeWordPanel()"></div>
+<div class="btm-panel" id="wp-panel">
+  <div class="panel-handle"></div>
+  <div class="panel-title" id="wp-title">単語を追加</div>
+  <div class="wp-form">
+    <div class="f-label" style="margin-bottom:0">おもて</div>
+    <textarea class="f-input" id="wp-front" rows="2" placeholder="例：apple"></textarea>
+    <div class="f-label" style="margin-bottom:0">うら</div>
+    <textarea class="f-input" id="wp-back" rows="2" placeholder="例：りんご"></textarea>
+    <div class="wp-msg" id="wp-msg"></div>
+    <div class="wp-btns" id="wp-btns"></div>
+    <button class="wp-del" id="wp-del" onclick="deleteWordFromPanel()">この単語を削除</button>
+  </div>
 </div>
 
 <!-- Global back button -->
@@ -1374,6 +1408,7 @@ function showScreen(id) {
 }
 
 function globalBack() {
+  if (document.getElementById('wp-panel').classList.contains('open')) { closeWordPanel(); return; }
   const id = document.querySelector('.screen.active')?.id;
   switch(id) {
     case 'add-screen':        goHome(); break;
@@ -1389,7 +1424,7 @@ function globalBack() {
   }
 }
 function goHome()    { renderHome(); showScreen('home-screen'); }
-function goDetail(id){ currentDeckId = id; renderDetail(); showScreen('detail-screen'); }
+function goDetail(id){ if (id !== currentDeckId) allListOpen = false; currentDeckId = id; renderDetail(); showScreen('detail-screen'); }
 /* ── Home tab ── */
 function setHomeTab(t) {
   homeTab = t;
@@ -1421,13 +1456,19 @@ function renderUserArea() {
 }
 
 /* ── Home ── */
+let showHidden = false;
+function toggleShowHidden() { showHidden = !showHidden; renderHome(); }
 function renderHome() {
   const all = loadDecks();
-  const items = homeTab === 'document'
+  const tabItems = homeTab === 'document'
     ? all.filter(d => d.type === 'document')
     : all.filter(d => !d.type || d.type === 'flashcard');
+  const hiddenN = tabItems.filter(d => d.hidden).length;
+  const items = showHidden ? tabItems : tabItems.filter(d => !d.hidden);
   const el = document.getElementById('deck-list');
+  const hiddenBtn = hiddenN ? `<button class="hidden-toggle" onclick="toggleShowHidden()">${showHidden ? '▲ 非表示の項目をかくす' : `▼ 非表示にした${homeTab === 'document' ? '資料' : 'デッキ'}を表示（${hiddenN}件）`}</button>` : '';
   if (!items.length) {
+    if (hiddenN) { el.innerHTML = `<div class="empty-state"><div>表示中の項目はありません</div></div>` + hiddenBtn; return; }
     const icon = homeTab === 'document' ? '📄' : '📭';
     const msg  = homeTab === 'document' ? '資料がまだありません<br>上のボタンから追加しよう' : 'デッキがまだありません<br>上のボタンから追加しよう';
     el.innerHTML = `<div class="empty-state"><div class="empty-icon">${icon}</div><div>${msg}</div></div>`;
@@ -1436,7 +1477,7 @@ function renderHome() {
   el.innerHTML = items.map(d => {
     if (d.type === 'document') {
       const meta = d.createdAt ? `追加日: ${fmtDate(d.createdAt)}` : '';
-      return `<div class="deck-card" onclick="goDocDetail('${d.id}')"><div class="deck-info"><div class="deck-name">${d.format === 'pdf' ? '📕' : '📄'} ${esc(d.name)}</div><div class="deck-meta">${meta}</div></div><div style="font-size:20px;color:var(--sub)">›</div></div>`;
+      return `<div class="deck-card${d.hidden ? ' is-hidden' : ''}" onclick="goDocDetail('${d.id}')"><div class="deck-info"><div class="deck-name">${d.hidden ? '🙈 ' : ''}${d.format === 'pdf' ? '📕' : '📄'} ${esc(d.name)}</div><div class="deck-meta">${meta}</div></div><div style="font-size:20px;color:var(--sub)">›</div></div>`;
     }
     const total = d.words.length, ng = d.notMemorizedIndices;
     const ngN = ng != null ? ng.length : null;
@@ -1444,8 +1485,18 @@ function renderHome() {
       : ngN === 0 ? `<span class="d-badge b-ok">全問暗記！</span>`
       : `<span class="d-badge b-ng">未暗記${ngN}語</span>`;
     const meta = [`全${total}語`, d.lastStudied ? `最終:${fmtDate(d.lastStudied)}` : ''].filter(Boolean).join(' · ');
-    return `<div class="deck-card" onclick="goDetail('${d.id}')"><div class="deck-info"><div class="deck-name">${esc(d.name)}${badge}</div><div class="deck-meta">${meta}</div></div><div style="font-size:20px;color:var(--sub)">›</div></div>`;
-  }).join('');
+    return `<div class="deck-card${d.hidden ? ' is-hidden' : ''}" onclick="goDetail('${d.id}')"><div class="deck-info"><div class="deck-name">${d.hidden ? '🙈 ' : ''}${esc(d.name)}${badge}</div><div class="deck-meta">${meta}</div></div><div style="font-size:20px;color:var(--sub)">›</div></div>`;
+  }).join('') + hiddenBtn;
+}
+function toggleHidden(id) {
+  const all = loadDecks(), d = all.find(x => x.id === id); if (!d) return;
+  d.hidden = !d.hidden;
+  if (!d.hidden) delete d.hidden;
+  saveDecks(all);
+  if (d.type === 'document') renderDocDetail(); else renderDetail();
+}
+function hideBtnHtml(d) {
+  return `<button class="hide-btn" onclick="toggleHidden('${d.id}')">${d.hidden ? '👁 一覧に表示する' : '🙈 一覧から非表示にする'}</button>`;
 }
 
 /* ── Detail ── */
@@ -1483,7 +1534,7 @@ function renderDetail() {
   const btnsHtml = `
     <div class="study-btns">
       ${resumeBtn}
-      <button class="stbtn stbtn-all" onclick="startStudy('all')">最初から始める (${total}語)</button>
+      <button class="stbtn stbtn-all" onclick="startStudy('all')" ${total ? '' : 'disabled'}>最初から始める (${total}語)</button>
       <button class="stbtn stbtn-ng" onclick="startStudy('ng')" ${ngDisabled?'disabled':''}>${never?'未暗記のみ (未学習)':`未暗記のみ (${ngN}語)`}</button>
     </div>`;
 
@@ -1503,18 +1554,93 @@ function renderDetail() {
   const ngSet = never ? null : new Set(ng);
   const allRows = deck.words.map((w, i) => {
     const mark = never ? '' : (ngSet.has(i) ? '<span class="d-badge b-ng" style="margin-left:6px">未暗記</span>' : '<span class="d-badge b-ok" style="margin-left:6px">済</span>');
-    return `<div class="ng-row"><span class="ng-f">${esc(w.front)}${mark}</span><span class="ng-arr">→</span><span class="ng-b">${esc(w.back)}</span></div>`;
+    return `<div class="ng-row"><span class="ng-f">${esc(w.front)}${mark}</span><span class="ng-arr">→</span><span class="ng-b">${esc(w.back)}</span><button class="word-edit-btn" onclick="openWordPanel(${i})" title="編集">✏️</button></div>`;
   }).join('');
-  const allListHtml = `<div style="width:100%;margin-bottom:8px"><button class="ng-toggle" onclick="toggleAllList(this)"><span>全単語一覧 (${total}語)</span><span>▼</span></button><div class="ng-list" id="all-list">${allRows}</div></div>`;
-  const dlBtnAll = `<button class="dl-btn" onclick="downloadAll()">⬇ 全単語一覧をダウンロード (${total}語)</button>`;
+  const openAll = allListOpen || total === 0;
+  const allListHtml = `<div style="width:100%;margin-bottom:8px"><button class="ng-toggle" onclick="toggleAllList(this)"><span>全単語一覧 (${total}語)</span><span>${openAll ? '▲' : '▼'}</span></button><div class="ng-list${openAll ? ' open' : ''}" id="all-list">${allRows}</div></div>`;
+  const addWordBtn = `<button class="add-word-btn" onclick="openWordPanel(-1)">＋ 単語を追加</button>`;
+  const dlBtnAll = total ? `<button class="dl-btn" onclick="downloadAll()">⬇ 全単語一覧をダウンロード (${total}語)</button>` : '';
 
   document.getElementById('det-body').innerHTML =
-    statsHtml + orderHtml + btnsHtml + ngListHtml + dlBtn + allListHtml + dlBtnAll +
-    `<button class="del-btn" onclick="delDeck()">このデッキを削除</button>`;
+    statsHtml + orderHtml + btnsHtml + ngListHtml + dlBtn + addWordBtn + allListHtml + dlBtnAll +
+    hideBtnHtml(deck) + `<button class="del-btn" onclick="delDeck()">このデッキを削除</button>`;
+}
+
+/* ── Word add / edit ── */
+let wordEditIdx = -1, allListOpen = false;
+function openWordPanel(i) {
+  const deck = loadDecks().find(d => d.id === currentDeckId); if (!deck) return;
+  wordEditIdx = i;
+  const w = i >= 0 ? deck.words[i] : null;
+  document.getElementById('wp-title').textContent = w ? '単語を編集' : '単語を追加';
+  document.getElementById('wp-front').value = w ? w.front : '';
+  document.getElementById('wp-back').value  = w ? w.back  : '';
+  document.getElementById('wp-msg').textContent = '';
+  document.getElementById('wp-del').style.display = w ? '' : 'none';
+  document.getElementById('wp-btns').innerHTML = w
+    ? `<button class="save-btn" onclick="submitWord(false)">保存</button>`
+    : `<button class="dl-btn" onclick="submitWord(true)">追加して続ける</button><button class="save-btn" onclick="submitWord(false)">追加</button>`;
+  document.getElementById('wp-ov').classList.add('open');
+  document.getElementById('wp-panel').classList.add('open');
+  setTimeout(() => document.getElementById('wp-front').focus(), 300);
+}
+function closeWordPanel() {
+  document.getElementById('wp-ov').classList.remove('open');
+  document.getElementById('wp-panel').classList.remove('open');
+}
+function submitWord(keepOpen) {
+  const front = document.getElementById('wp-front').value.trim();
+  const back  = document.getElementById('wp-back').value.trim();
+  const msg = document.getElementById('wp-msg');
+  if (!front || !back) { msg.textContent = 'おもて・うら両方を入力してください'; return; }
+  const decks = loadDecks(), deck = decks.find(d => d.id === currentDeckId); if (!deck) return;
+  if (wordEditIdx >= 0) {
+    deck.words[wordEditIdx] = { front, back };
+  } else {
+    deck.words.push({ front, back });
+    // 学習済みのデッキなら、新しい単語は「未暗記」に入れて「未暗記のみ」で出るようにする
+    if (deck.notMemorizedIndices) deck.notMemorizedIndices.push(deck.words.length - 1);
+  }
+  saveDecks(decks);
+  allListOpen = true;
+  renderDetail();
+  if (keepOpen) {
+    document.getElementById('wp-front').value = '';
+    document.getElementById('wp-back').value  = '';
+    msg.textContent = `「${front}」を追加しました（全${deck.words.length}語）`;
+    document.getElementById('wp-front').focus();
+  } else closeWordPanel();
+}
+function deleteWordFromPanel() {
+  const decks = loadDecks(), deck = decks.find(d => d.id === currentDeckId); if (!deck) return;
+  const i = wordEditIdx, w = deck.words[i]; if (!w) return;
+  if (!confirm(`「${w.front}」を削除しますか？`)) return;
+  deck.words.splice(i, 1);
+  if (deck.notMemorizedIndices) deck.notMemorizedIndices = deck.notMemorizedIndices.filter(x => x !== i).map(x => x > i ? x - 1 : x);
+  deck.studyProgress = null; // 途中の学習は番号がずれるのでリセット
+  saveDecks(decks);
+  closeWordPanel();
+  allListOpen = true;
+  renderDetail();
+}
+// Enterで「おもて→うら→追加」と進める（Shift+Enterで改行）
+['wp-front','wp-back'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  if (id === 'wp-front') document.getElementById('wp-back').focus();
+  else submitWord(wordEditIdx < 0);
+}));
+function createEmptyDeck() {
+  const name = document.getElementById('deck-name').value.trim() || '新しいデッキ';
+  const deck = { id: uid(), name, words: [], notMemorizedIndices: null, lastStudied: null };
+  const decks = loadDecks(); decks.push(deck); saveDecks(decks);
+  pendingWords = null;
+  goDetail(deck.id);
+  openWordPanel(-1);
 }
 
 function toggleNg(btn) { const l = document.getElementById('ng-list'); btn.querySelector('span:last-child').textContent = l.classList.toggle('open') ? '▲' : '▼'; }
-function toggleAllList(btn) { const l = document.getElementById('all-list'); btn.querySelector('span:last-child').textContent = l.classList.toggle('open') ? '▲' : '▼'; }
+function toggleAllList(btn) { const l = document.getElementById('all-list'); allListOpen = l.classList.toggle('open'); btn.querySelector('span:last-child').textContent = allListOpen ? '▲' : '▼'; }
 
 function editName() {
   const decks = loadDecks(), deck = decks.find(d => d.id === currentDeckId);
@@ -3323,6 +3449,7 @@ function renderDocDetail() {
     <div class="study-btns">
       <button class="stbtn stbtn-all" onclick="openDoc('${doc.id}')">資料を開く</button>
     </div>
+    ${hideBtnHtml(doc)}
     <button class="del-btn" onclick="delDoc()">この資料を削除</button>`;
 }
 
